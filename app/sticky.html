@@ -282,6 +282,23 @@ body::before{
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
 <script>
+/* 새 버전 자동 적용: 서버 파일의 버전이 다르면 캐시를 갱신하고 새로고침 (입력 중·미저장이면 건너뜀) */
+const APP_VERSION='2026.12.10-1';
+function checkAppVersion(){
+  fetch(location.pathname,{cache:'reload'}).then(r=>r.text()).then(t=>{
+    const m=t.match(/APP_VERSION='([^']+)'/);
+    if(!m||m[1]===APP_VERSION)return;
+    const a=document.activeElement;
+    const typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'||a.isContentEditable);
+    if(typing||(typeof dirty!=='undefined'&&dirty))return; // 다음 기회에
+    if(sessionStorage.getItem('bunnar_reloaded_'+location.pathname)===m[1])return;
+    sessionStorage.setItem('bunnar_reloaded_'+location.pathname,m[1]);location.reload();
+  }).catch(()=>{});
+}
+window.addEventListener('load',checkAppVersion);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkAppVersion()});
+</script>
+<script>
 // ── Firebase ──
 const firebaseConfig = {
   apiKey: "AIzaSyBGBDywtb_UQwewBObvTSVxiXTTLDZQd2w",
