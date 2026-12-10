@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/app/bunnar-icon-180.png?v=20260514">
 <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/app/bunnar-icon-180.png?v=20260514">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet">
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -52,7 +52,7 @@
     --red:#F87171;
   }
 }
-body{font-family:'Pretendard',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+body{font-family:'Pretendard Variable','Pretendard',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
 
 .header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px;flex-wrap:wrap;transition:transform .25s ease}
 .header.hide{transform:translateY(-110%)}
@@ -677,6 +677,31 @@ function loadGoogleToken(){
     return token;
   }catch(e){ return null; }
 }
+// 연결했던 Google 계정(이메일)과 '연결한 적 있음'을 기억 → 토큰이 만료돼도 끊김 대신 1클릭 재연결
+const GACCOUNT_KEY = 'bunnar_gaccount_v1';
+const GEVENTS_KEY = 'bunnar_gevents_cache_v1';
+function getGoogleAccount(){ try{ return JSON.parse(localStorage.getItem(GACCOUNT_KEY)||'null'); }catch(e){ return null; } }
+function setGoogleAccount(v){ try{ v?localStorage.setItem(GACCOUNT_KEY,JSON.stringify(v)):localStorage.removeItem(GACCOUNT_KEY); }catch(e){} }
+function googleTokenExpiry(){ try{ return JSON.parse(localStorage.getItem(GTOKEN_KEY)||'null')?.expiry||0; }catch(e){ return 0; } }
+let googleNeedsReconnect=false;
+function markGoogleNeedsReconnect(){
+  googleNeedsReconnect=true;
+  googleAccessToken=null;
+  updateGoogleButtons(false);
+  const btn=document.getElementById('googleConnectBtn');
+  if(btn) btn.textContent='다시 연결 (1클릭)';
+  setGoogleStatus('연결 시간이 지났어요. 화면 아무 곳이나 누르면 다시 연결됩니다.');
+}
+// 사용자가 화면을 누르는 순간(=팝업 허용되는 순간)에 조용히 재연결
+let lastGestureRefresh=0;
+document.addEventListener('pointerdown',()=>{
+  if(!getGoogleAccount()) return;
+  const soon = !googleAccessToken || googleTokenExpiry() - Date.now() < 5*60*1000;
+  if(!soon || Date.now()-lastGestureRefresh < 60*1000) return;
+  lastGestureRefresh=Date.now();
+  if(!initGoogleTokenClient(false)) return;
+  try{ googleTokenClient.requestAccessToken({prompt:'', login_hint:getGoogleAccount()?.email||undefined}); }catch(e){}
+},true);
 function clearGoogleToken(){
   try{ localStorage.removeItem(GTOKEN_KEY); }catch(e){}
   if(googleRefreshTimer){ clearTimeout(googleRefreshTimer); googleRefreshTimer=null; }
@@ -699,7 +724,7 @@ function silentRefreshGoogleToken(){
   }
   try{
     // prompt:'none' = 팝업 절대 띄우지 않음, 동의 이력 있으면 조용히 새 토큰 발급
-    googleTokenClient.requestAccessToken({prompt:'none'});
+    googleTokenClient.requestAccessToken({prompt:'none', login_hint:getGoogleAccount()?.email||undefined});
   }catch(e){
     console.warn('자동 갱신 건너뜀:', e);
   }
@@ -1712,17 +1737,18 @@ auth.onAuthStateChanged(async user=>{
 
   // ── 새로고침 시 Google 토큰 복원 ──
   const savedToken = loadGoogleToken();
+  try{ const c=JSON.parse(localStorage.getItem(GEVENTS_KEY)||'null'); if(c&&Array.isArray(c.events)){ googleEventsCache=c.events; renderGoogleCalendarWeek(); } }catch(e){}
+  if(!savedToken && getGoogleAccount()){
+    // 토큰은 만료됐지만 연결했던 계정 → 조용히 갱신 시도, 실패하면 1클릭 재연결 안내
+    setGoogleStatus('Google 연결 갱신 중...');
+    const waitGsi=(n)=>{ if(window.google?.accounts?.oauth2){ tryRefreshAndWait().then(ok=>{ if(!ok) markGoogleNeedsReconnect(); }); } else if(n>0) setTimeout(()=>waitGsi(n-1),300); else markGoogleNeedsReconnect(); };
+    waitGsi(20);
+  }
   if(savedToken){
     googleAccessToken = savedToken;
     updateGoogleButtons(true);
     setGoogleStatus('Google Calendar/Tasks 연결 복원 중...');
-    refreshGoogleWorkspace().catch(()=>{
-      // 토큰 만료 시 초기화
-      clearGoogleToken();
-      googleAccessToken = null;
-      updateGoogleButtons(false);
-      setGoogleStatus('Google 연결이 만료되었습니다. 다시 연결해주세요.');
-    });
+    refreshGoogleWorkspace().catch(()=>{ if(!googleAccessToken) markGoogleNeedsReconnect(); });
   }
 
   unsubscribeDashboard=DASHBOARD_DOC.onSnapshot(snap=>{
@@ -1795,11 +1821,24 @@ function initGoogleTokenClient(forceConsent){
     client_id: GOOGLE_CLIENT_ID,
     scope: GOOGLE_SCOPES,
     prompt: forceConsent ? 'consent' : '',
+    login_hint: getGoogleAccount()?.email || undefined,
+    error_callback: (err)=>{
+      // 팝업 차단/닫힘 등 → 연결을 지우지 않고 '1클릭 재연결' 상태로
+      console.warn('Google 토큰 갱신 실패:', err && err.type);
+      if(getGoogleAccount() && (!googleAccessToken || googleTokenExpiry() < Date.now())) markGoogleNeedsReconnect();
+    },
     callback: async (tokenResponse)=>{
       if(tokenResponse && tokenResponse.access_token){
         googleAccessToken=tokenResponse.access_token;
+        googleNeedsReconnect=false;
         saveGoogleToken(tokenResponse.access_token, tokenResponse.expires_in);
         updateGoogleButtons(true);
+        const cb=document.getElementById('googleConnectBtn'); if(cb) cb.textContent='Google Calendar/Tasks 연결';
+        if(!getGoogleAccount()?.email){
+          fetch('https://www.googleapis.com/calendar/v3/calendars/primary',{headers:{Authorization:'Bearer '+googleAccessToken}})
+            .then(r=>r.ok?r.json():null).then(c=>{ if(c&&c.id) setGoogleAccount({email:c.id}); }).catch(()=>{});
+        }
+        if(!getGoogleAccount()) setGoogleAccount({email:''});
         setGoogleStatus('Google Calendar/Tasks 연결됨');
         await refreshGoogleWorkspace();
       }else{
@@ -1812,13 +1851,15 @@ function initGoogleTokenClient(forceConsent){
 function connectGoogleWorkspace(){
   if(!initGoogleTokenClient(false))return;
   // prompt:'' → 이미 동의한 경우 동의 화면 생략, 처음이면 자동으로 권한 요청
-  googleTokenClient.requestAccessToken({prompt:''});
+  googleTokenClient.requestAccessToken({prompt:'', login_hint:getGoogleAccount()?.email||undefined});
 }
 function disconnectGoogleWorkspace(){
   if(googleAccessToken && window.google?.accounts?.oauth2){
     google.accounts.oauth2.revoke(googleAccessToken,()=>{});
   }
   clearGoogleToken();
+  setGoogleAccount(null);
+  try{ localStorage.removeItem(GEVENTS_KEY); }catch(e){}
   googleAccessToken=null;
   googleTokenClient=null; // 다음 연결 시 새로 초기화
   googleTaskListId=null;
@@ -1883,12 +1924,10 @@ async function googleFetch(url, options={}, _isRetry){
         return googleFetch(url, options, true);
       }
     }
-    // 갱신 실패 → 사용자에게 알림
-    googleAccessToken=null;
-    clearGoogleToken();
-    googleTokenClient=null;
-    updateGoogleButtons(false);
-    throw new Error('Google 연결이 만료되었습니다. 다시 연결해주세요.');
+    // 갱신 실패 → 연결은 기억한 채 '1클릭 재연결' 상태로
+    try{ localStorage.removeItem(GTOKEN_KEY); }catch(e){}
+    markGoogleNeedsReconnect();
+    throw new Error('GOOGLE_RECONNECT');
   }
   if(!res.ok){
     const text=await res.text();
@@ -1918,7 +1957,7 @@ function tryRefreshAndWait(){
       resolve(false);
     }, 3000);
     try{
-      googleTokenClient.requestAccessToken({prompt:'none'});
+      googleTokenClient.requestAccessToken({prompt:'none', login_hint:getGoogleAccount()?.email||undefined});
     }catch(e){
       clearInterval(checkInterval);
       clearTimeout(timeout);
@@ -1959,6 +1998,7 @@ async function refreshGoogleWorkspace(){
     await Promise.all([loadGoogleCalendarWeek(),loadGoogleTasks()]);
     setGoogleStatus('동기화 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
   }catch(e){
+    if(e && e.message==='GOOGLE_RECONNECT') return; // 재연결 안내 문구 유지
     console.error(e);
     setGoogleStatus(e.message||'동기화 실패');
   }
@@ -1994,7 +2034,9 @@ async function loadGoogleCalendarWeek(){
       });
     }catch(e){}
   }));
+  if(!googleAccessToken) return; // 도중에 연결이 만료되면 기존 일정을 빈 화면으로 덮지 않음
   googleEventsCache=allEvents;
+  try{ localStorage.setItem(GEVENTS_KEY, JSON.stringify({at:Date.now(), events:allEvents})); }catch(e){}
   renderGoogleCalendarWeek();
 }
 function getGoogleEventColor(ev){
