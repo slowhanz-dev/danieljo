@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUNNAR · 오늘</title>
+<meta name="theme-color" content="#1a1a18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BUNNAR">
+<link rel="apple-touch-icon" href="bunnar-icon-180.png">
+<link rel="icon" href="bunnar-icon-180.png">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f6f3;--surface:#fff;--surface2:#f0efe9;--border:#e2e0d8;--border2:#ccc9bc;
+  --text:#1a1a18;--text2:#6b6960;--text3:#a09d92;
+  --green:#1D9E75;--blue:#185FA5;--amber:#B7791F;--red:#C0392B;--yellow:#F5C842;
+  --radius:16px;--shadow:0 12px 30px rgba(25,24,20,.07)
+}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f0d;--surface:#1a1a17;--surface2:#232320;--border:#2a2a26;--border2:#3a3a34;--text:#f0ede6;--text2:#9a9790;--text3:#5a5952;--shadow:none}}
+body{font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55;min-height:100vh}
+button,input,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+.header{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.04em}
+.tabs{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:999px}
+.tab{border:0;background:transparent;padding:6px 14px;border-radius:999px;font-weight:600;color:var(--text2)}
+.tab.on{background:var(--text);color:var(--bg)}
+.spacer{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--text2)}
+.btn{border:1px solid var(--border2);background:var(--surface);border-radius:10px;padding:7px 12px;font-weight:600;font-size:13px}
+.btn:hover{border-color:var(--text)}
+.btn.dark{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.big{padding:12px 18px;font-size:15px;border-radius:12px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--text2)}
+.view{display:none}.view.on{display:block}
+.frame{width:100%;height:calc(100vh - 57px);border:0;display:block;background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:22px 18px 80px;display:flex;flex-direction:column;gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.label{font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.06em;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.label .right{margin-left:auto;font-weight:500;letter-spacing:0}
+.muted{color:var(--text2);font-size:13px}
+.empty{color:var(--text3);font-size:14px;padding:6px 0}
+
+/* 하루 남은 시간 */
+.daybar{display:flex;align-items:center;gap:12px}
+.daybar .track{flex:1;height:8px;background:var(--surface2);border-radius:99px;overflow:hidden}
+.daybar .fill{height:100%;background:linear-gradient(90deg,var(--green),var(--yellow),var(--red));border-radius:99px}
+.daybar span{font-size:13px;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* One Thing */
+.onething{background:var(--yellow);border:0;color:#1a1a18}
+.onething .label{color:rgba(0,0,0,.45)}
+.onething input{width:100%;border:0;background:transparent;font-size:22px;font-weight:800;outline:none;color:#1a1a18}
+.onething input::placeholder{color:rgba(0,0,0,.35)}
+
+/* 지금 하나만 */
+.now{border:2px solid var(--text);padding:24px}
+.now h2{font-size:28px;line-height:1.3;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+.src{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--surface2);color:var(--text2);margin-bottom:8px}
+.step{margin-top:14px;display:flex;gap:8px;align-items:center;background:var(--surface2);border-radius:12px;padding:10px 12px}
+.step b{font-size:13px;white-space:nowrap}
+.step input{flex:1;border:0;background:transparent;outline:none;font-size:15px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.timer{display:flex;align-items:center;gap:18px;margin-top:16px;padding:14px;background:var(--surface2);border-radius:14px}
+.ring{width:84px;height:84px;flex:none}
+.ring circle{fill:none;stroke-width:8}
+.ring .bg{stroke:var(--border)}
+.ring .fg{stroke:var(--green);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s linear}
+.timer .t{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.stuck{margin-top:12px;display:none;gap:8px;flex-wrap:wrap;padding:12px;border:1px dashed var(--border2);border-radius:12px}
+.stuck.on{display:flex}
+.stuck p{width:100%;font-size:13px;color:var(--text2)}
+.alldone{text-align:center;padding:16px 0}
+.alldone .big{font-size:44px}
+
+/* 오늘의 3개 */
+.pick{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.pick:last-child{border-bottom:0}
+.pick .chk{width:24px;height:24px;border-radius:8px;border:2px solid var(--border2);background:transparent;flex:none;display:grid;place-items:center;font-size:14px}
+.pick.done .chk{background:var(--green);border-color:var(--green);color:#fff}
+.pick.done .txt{text-decoration:line-through;color:var(--text3)}
+.pick.cur{background:color-mix(in srgb,var(--yellow) 22%,transparent);margin:0 -10px;padding:10px;border-radius:10px}
+.pick .txt{flex:1;min-width:0}
+.pick .txt small{display:block;color:var(--text3);font-size:12px}
+.pick .mini{border:0;background:transparent;color:var(--text3);padding:4px 6px;border-radius:6px;font-size:13px}
+.pick .mini:hover{background:var(--surface2);color:var(--text)}
+.limit{font-size:12px;color:var(--amber);margin-top:6px}
+
+/* 후보 */
+details summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'▸';color:var(--text3)}
+details[open] summary::before{content:'▾'}
+.cands{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.cgroup{font-size:12px;font-weight:700;color:var(--text3);margin:10px 0 4px}
+.cand{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px}
+.cand:hover{background:var(--surface2)}
+.cand .txt{flex:1;min-width:0}
+.cand .txt small{display:block;color:var(--text3);font-size:12px}
+.dd{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--text);color:var(--bg);margin-left:6px}
+.dd.hot{background:var(--red);color:#fff}
+
+/* 머릿속 비우기 */
+.dump input{width:100%;border:1px solid var(--border2);border-radius:12px;padding:12px 14px;background:var(--bg);outline:none}
+.dump input:focus{border-color:var(--text)}
+.inbox{margin-top:10px}
+.ibx{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border)}
+.ibx:last-child{border-bottom:0}
+.ibx .txt{flex:1}
+
+/* 마무리 */
+.wins{display:flex;flex-direction:column;gap:4px;margin:6px 0 12px}
+.wins div{font-size:14px}
+.tomorrow input{width:100%;border:1px solid var(--border2);border-radius:12px;padding:10px 12px;background:var(--bg);outline:none;font-weight:600}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:100}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.burst{position:fixed;pointer-events:none;font-size:26px;z-index:99;animation:fly 1.1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.login{max-width:420px;margin:15vh auto;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.login h1{font-size:26px}
+@media(max-width:600px){
+  .header{padding:8px 12px;gap:8px}.clock{display:none}
+  .tab{padding:6px 10px}
+  .now{padding:18px}.now h2{font-size:23px}
+  .wrap{padding:14px 12px 60px}
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="logo">BUNNAR</div>
+  <nav class="tabs">
+    <button class="tab on" data-v="today">오늘</button>
+    <button class="tab" data-v="nodes">노드</button>
+    <button class="tab" data-v="board">보드</button>
+    <button class="tab" data-v="sticky">스티키</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="clock" id="clock"></span>
+  <button class="btn" id="logoutBtn" style="display:none">로그아웃</button>
+</header>
+
+<div class="login" id="loginView" style="display:none">
+  <h1>오늘 할 일, 하나씩.</h1>
+  <p class="muted">노드 · 보드 · 스티키를 한 곳에서 봅니다.</p>
+  <button class="btn dark big" id="loginBtn">Google로 로그인</button>
+</div>
+
+<main id="app" style="display:none">
+  <section class="view on" id="v-today">
+    <div class="wrap">
+      <div class="daybar"><div class="track"><div class="fill" id="dayFill"></div></div><span id="dayLeft"></span></div>
+
+      <div class="card onething">
+        <div class="label">오늘의 ONE THING <span class="right" id="otDate"></span></div>
+        <input id="otInput" placeholder="오늘 이것만 하면 성공인 한 가지" maxlength="120">
+      </div>
+
+      <div class="card now" id="nowCard"></div>
+
+      <div class="card">
+        <div class="label">오늘 할 일 <span id="pickCount"></span><span class="right">최대 3개 · 다 끝내면 더 담기</span></div>
+        <div id="pickList"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <input id="freeInput" placeholder="+ 직접 추가 (Enter)" style="flex:1;border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:var(--bg);outline:none">
+        </div>
+        <div class="limit" id="limitMsg" style="display:none">오늘은 3개면 충분해요. 하나 끝내고 더 담아요.</div>
+      </div>
+
+      <div class="card">
+        <details id="candBox">
+          <summary>무엇을 할까? 후보 보기 <span class="muted" id="candCount"></span></summary>
+          <div class="cands" id="candList"></div>
+        </details>
+      </div>
+
+      <div class="card dump">
+        <div class="label">머릿속 비우기 <span class="right">생각나면 일단 적고, 지금 하던 일로 돌아가기</span></div>
+        <input id="dumpInput" placeholder="떠오른 것 적고 Enter — 정리는 나중에">
+        <div class="inbox" id="inboxList"></div>
+      </div>
+
+      <div class="card">
+        <details id="wrapBox">
+          <summary>오늘 마무리</summary>
+          <div style="margin-top:12px">
+            <div class="label">오늘 해낸 것</div>
+            <div class="wins" id="winList"></div>
+            <div class="actions" style="margin:0 0 14px"><button class="btn" id="carryBtn">못 한 건 내일로 넘기기</button></div>
+            <div class="label">내일의 ONE THING</div>
+            <div class="tomorrow"><input id="tmInput" placeholder="자기 전에 내일 하나만 정해두기" maxlength="120"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="v-nodes"><iframe class="frame" data-src="bunnar-dashboard-node-test.html" title="노드"></iframe></section>
+  <section class="view" id="v-board"><iframe class="frame" data-src="bunnar-dashboard.html" title="보드"></iframe></section>
+  <section class="view" id="v-sticky"><iframe class="frame" data-src="sticky.html" title="스티키"></iframe></section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ───────────────────────── 데이터 연결 ─────────────────────────
+   기존 세 페이지와 같은 Firestore 문서를 그대로 읽고 씁니다.
+   dashboards/bunnar-main       : items(보드), quickTasks, flows(노드)
+   dashboards/bunnar-onething   : 오늘/내일 One Thing
+   dashboards/bunnar-stickyboard: 스티키 notes
+   dashboards/bunnar-today      : (신규) 오늘 고른 일, 머릿속 비우기
+   ?demo 로 열면 서버 없이 예시 데이터로 동작합니다. */
+const DEMO=new URLSearchParams(location.search).has('demo');
+const firebaseConfig={apiKey:"AIzaSyBGBDywtb_UQwewBObvTSVxiXTTLDZQd2w",authDomain:"bunnar-dashboard.firebaseapp.com",projectId:"bunnar-dashboard",storageBucket:"bunnar-dashboard.firebasestorage.app",messagingSenderId:"170038311346",appId:"1:170038311346:web:59e4eb30f65961aab80cab",measurementId:"G-TDR9PS981E"};
+let auth=null,db=null;
+if(!DEMO&&window.firebase){firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore()}
+
+const S={main:{},onething:{},sticky:{},today:{}};  // 각 문서의 최신 스냅샷
+const DOC_IDS={main:'bunnar-main',onething:'bunnar-onething',today:'bunnar-today'};
+function stickyId(email){return email==='simbanle81@gmail.com'?'simbanle-stickyboard':'bunnar-stickyboard'}
+let unsubs=[];
+
+function ref(key){
+  const id=key==='sticky'?stickyId(auth.currentUser?.email):DOC_IDS[key];
+  return db.collection('dashboards').doc(id);
+}
+async function write(key,patch){
+  Object.assign(S[key],patch);
+  if(DEMO){render();return}
+  try{
+    await ref(key).set({...patch,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser?.email||''},{merge:true});
+  }catch(e){console.error(e);toast('저장 실패 — 로그인/권한을 확인해 주세요')}
+}
+function listen(){
+  unsubs.forEach(u=>u());
+  unsubs=['main','onething','sticky','today'].map(k=>ref(k).onSnapshot(s=>{S[k]=s.exists?s.data():{};if(k==='onething')promoteOneThing();render()},e=>console.error(k,e)));
+}
+
+/* ───────────────────────── 날짜 (로컬 기준) ───────────────────────── */
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function today(){return iso(new Date())}
+function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);return iso(d)}
+function daysUntil(s){if(!s)return null;return Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5)}
+function ddText(n){return n<0?`D+${-n}`:n===0?'D-DAY':`D-${n}`}
+function uid(p){return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ───────────────────────── 오늘 문서 ───────────────────────── */
+function dayData(d=today()){return (S.today.days||{})[d]||{picks:[]}}
+function picks(){return dayData().picks||[]}
+function savePicks(list,d=today()){
+  const days={...(S.today.days||{})};
+  days[d]={...(days[d]||{}),picks:list};
+  // 30일 지난 기록은 정리
+  const cutoff=new Date();cutoff.setDate(cutoff.getDate()-30);const c=iso(cutoff);
+  Object.keys(days).forEach(k=>{if(k<c)delete days[k]});
+  return write('today',{days});
+}
+const MAX=3;
+function openPicks(){return picks().filter(p=>!p.done)}
+
+/* ───────────────────────── 후보 모으기 ───────────────────────── */
+function nodeStatus(flow,i){const n=flow.nodes[i];if(n.status==='done')return'done';if(i>0&&flow.nodes[i-1].status!=='done')return'locked';return n.status==='blocked'?'ready':n.status}
+function candidates(){
+  const out=[];const taken=new Set(picks().map(p=>p.key));
+  (S.main.flows||[]).forEach(f=>{
+    const nodes=f.nodes||[];const i=nodes.findIndex((n,idx)=>nodeStatus(f,idx)!=='done');
+    if(i<0)return;const n=nodes[i];const st=nodeStatus(f,i);
+    out.push({key:`node:${f.id}:${n.id}`,src:'node',label:n.label||n.n||'단계',sub:`${f.title} · ${i+1}단계${st==='waiting'?' · 대기':''}`,due:n.due,ref:{flowId:f.id,nodeId:n.id},rank:st==='ready'?1:3});
+  });
+  (S.main.items||[]).forEach(c=>(c.items||[]).forEach(it=>{
+    if(['완료','탈락'].includes(it.s))return;
+    const n=daysUntil(it.due);const hot=it.s==='지금당장'||it.today||(n!==null&&n<=3);
+    if(!hot&&!['수행중','진행중'].includes(it.s))return;
+    out.push({key:`board:${c.id}:${it.n}`,src:'board',label:it.n,sub:`${c.label} · ${it.s}`,due:it.due,ref:{catId:c.id,name:it.n},rank:hot?0:4});
+  }));
+  (S.main.quickTasks||[]).filter(q=>!q.done&&q.text).forEach(q=>out.push({key:`quick:${q.id}`,src:'quick',label:q.text,sub:'',ref:{qtId:q.id},rank:2}));
+  (S.sticky.notes||[]).filter(n=>(n.text||'').trim()).forEach(n=>{
+    const t=n.text.trim().split('\n')[0].slice(0,60);
+    out.push({key:`sticky:${n.id}`,src:'sticky',label:t,sub:'',ref:{noteId:n.id},rank:5});
+  });
+  return out.filter(c=>!taken.has(c.key)).sort((a,b)=>{
+    const da=daysUntil(a.due),db_=daysUntil(b.due);
+    return a.rank-b.rank||(da??999)-(db_??999);
+  });
+}
+const SRC_NAME={node:'노드',board:'보드',quick:'빠른 할일',sticky:'스티키',inbox:'메모',free:'직접 추가'};
+
+/* ───────────────────────── 고르기 / 완료 ───────────────────────── */
+function addPick(c){
+  if(openPicks().length>=MAX){toast('오늘은 3개까지! 하나 끝내고 담아요');document.getElementById('limitMsg').style.display='block';return false}
+  savePicks([...picks(),{id:uid('p'),key:c.key||uid('free'),src:c.src,label:c.label,sub:c.sub||'',ref:c.ref||null,step:'',done:false,doneAt:null,focusMin:0}]);
+  return true;
+}
+async function completePick(id){
+  const list=picks().map(p=>p.id===id?{...p,done:true,doneAt:new Date().toISOString()}:p);
+  const p=list.find(x=>x.id===id);
+  await savePicks(list);
+  await syncDone(p);
+  if(timer.pickId===id)stopTimer(false);
+  celebrate();
+  const left=list.filter(x=>!x.done).length;
+  toast(left?`잘했어요! 다음 하나만 더 (${left}개 남음)`:'오늘 할 일 끝! 🎉');
+}
+async function syncDone(p){
+  if(!p?.ref)return;
+  if(p.src==='node'){
+    const flows=(S.main.flows||[]).map(f=>f.id!==p.ref.flowId?f:{...f,nodes:f.nodes.map(n=>n.id===p.ref.nodeId?{...n,status:'done'}:n)});
+    await write('main',{flows});
+  }else if(p.src==='board'){
+    let hit=false;
+    const items=(S.main.items||[]).map(c=>c.id!==p.ref.catId?c:{...c,items:(c.items||[]).map(it=>{if(!hit&&it.n===p.ref.name){hit=true;return{...it,s:'완료'}}return it})});
+    if(hit)await write('main',{items});
+  }else if(p.src==='quick'){
+    await write('main',{quickTasks:(S.main.quickTasks||[]).map(q=>q.id===p.ref.qtId?{...q,done:true}:q)});
+  }
+}
+function undoPick(id){savePicks(picks().map(p=>p.id===id?{...p,done:false,doneAt:null}:p))}
+function removePick(id){savePicks(picks().filter(p=>p.id!==id))}
+function movePick(id,dir){
+  const list=[...picks()];const i=list.findIndex(p=>p.id===id);const j=i+dir;
+  if(i<0||j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];savePicks(list);
+}
+function laterPick(id){ // 맨 뒤로 (다른 걸 먼저)
+  const list=[...picks()];const i=list.findIndex(p=>p.id===id);const [p]=list.splice(i,1);list.push(p);savePicks(list);toast('순서를 바꿨어요. 이걸 먼저 해봐요');
+}
+async function toTomorrow(ids){
+  const t=tomorrow();const move=picks().filter(p=>ids.includes(p.id));
+  const days={...(S.today.days||{})};
+  const tl=(days[t]?.picks||[]).filter(p=>!move.some(m=>m.key===p.key));
+  days[t]={...(days[t]||{}),picks:[...tl,...move.map(p=>({...p,id:uid('p'),done:false,doneAt:null}))]};
+  days[today()]={...(days[today()]||{}),picks:picks().filter(p=>!ids.includes(p.id))};
+  await write('today',{days});
+}
+function setStep(id,v){savePicks(picks().map(p=>p.id===id?{...p,step:v}:p))}
+
+/* ───────────────────────── 집중 타이머 ───────────────────────── */
+let timer=JSON.parse(localStorage.getItem('bunnar_focus_timer')||'{}');
+let tick=null;
+function startTimer(pickId,min){
+  timer={pickId,min,endAt:Date.now()+min*60000};localStorage.setItem('bunnar_focus_timer',JSON.stringify(timer));
+  if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();
+  runTick();render();
+}
+function stopTimer(log=true){
+  if(log&&timer.pickId){const spent=Math.round((timer.min*60000-Math.max(0,timer.endAt-Date.now()))/60000);addFocus(timer.pickId,spent)}
+  timer={};localStorage.removeItem('bunnar_focus_timer');clearInterval(tick);tick=null;document.title='BUNNAR · 오늘';render();
+}
+function addFocus(id,m){if(m>0)savePicks(picks().map(p=>p.id===id?{...p,focusMin:(p.focusMin||0)+m}:p))}
+function runTick(){
+  clearInterval(tick);
+  tick=setInterval(()=>{
+    if(!timer.endAt){clearInterval(tick);return}
+    const left=timer.endAt-Date.now();
+    if(left<=0){const id=timer.pickId,m=timer.min;timer={};localStorage.removeItem('bunnar_focus_timer');clearInterval(tick);addFocus(id,m);timeUp();render();return}
+    updateTimerUI(left);
+  },1000);
+}
+function updateTimerUI(left){
+  const t=document.getElementById('tLeft'),fg=document.getElementById('tRing');
+  const mm=Math.floor(left/60000),ss=Math.floor(left/1000)%60;const txt=`${mm}:${String(ss).padStart(2,'0')}`;
+  if(t)t.textContent=txt;document.title=`⏳ ${txt} · BUNNAR`;
+  if(fg){const C=2*Math.PI*36;fg.style.strokeDasharray=C;fg.style.strokeDashoffset=C*(1-left/(timer.min*60000))}
+}
+function timeUp(){
+  document.title='⏰ 시간 끝 · BUNNAR';beep();
+  if('Notification'in window&&Notification.permission==='granted')new Notification('집중 시간 끝!',{body:'끝냈으면 ✓, 아니면 5분만 더?'});
+  toast('시간 끝! 끝냈으면 ✓, 아니면 5분만 더');
+}
+function beep(){try{const a=new AudioContext();[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.15)})}catch(e){}}
+
+/* ───────────────────────── One Thing ───────────────────────── */
+function promoteOneThing(){
+  const o=S.onething;if(!o||DEMO)return;
+  // 어젯밤 적어둔 '내일의 One Thing'이 오늘이 되면 오늘로 올립니다 (기존 보드와 같은 규칙)
+  if(o.tomorrowText&&o.tomorrowDate===today()&&o.date!==today())write('onething',{text:o.tomorrowText,date:today(),tomorrowText:'',tomorrowDate:tomorrow()});
+}
+let otTimer=null;
+function bindOneThing(el,field){
+  el.addEventListener('input',()=>{clearTimeout(otTimer);otTimer=setTimeout(()=>{
+    write('onething',field==='text'?{text:el.value.trim(),date:today()}:{tomorrowText:el.value.trim(),tomorrowDate:tomorrow()});
+  },700)});
+  el.addEventListener('keydown',e=>{if(e.key==='Enter')el.blur()});
+}
+
+/* ───────────────────────── 화면 ───────────────────────── */
+let stuckOpen=false;
+function render(){
+  if(document.getElementById('app').style.display==='none')return;
+  renderDay();renderOneThing();renderNow();renderPicks();renderCands();renderInbox();renderWins();
+}
+function renderDay(){
+  const now=new Date();const start=new Date(now);start.setHours(9,0,0,0);const end=new Date(now);end.setHours(22,0,0,0);
+  const r=Math.min(1,Math.max(0,(now-start)/(end-start)));
+  document.getElementById('dayFill').style.width=(r*100)+'%';
+  const leftMin=Math.max(0,Math.round((end-now)/60000));
+  document.getElementById('dayLeft').textContent=now<start?'하루 시작 전':leftMin?`오늘 남은 시간 ${Math.floor(leftMin/60)}시간 ${leftMin%60}분`:'오늘은 여기까지 — 쉬어요';
+}
+function renderOneThing(){
+  const o=S.onething||{};const a=document.getElementById('otInput'),b=document.getElementById('tmInput');
+  if(document.activeElement!==a)a.value=o.date===today()?(o.text||''):'';
+  if(document.activeElement!==b)b.value=o.tomorrowDate===tomorrow()?(o.tomorrowText||''):'';
+  document.getElementById('otDate').textContent=today();
+}
+function renderNow(){
+  const el=document.getElementById('nowCard');const open=openPicks();const all=picks();
+  if(!all.length){
+    el.innerHTML=`<div class="label">지금 하나만</div><h2>오늘 할 일을 골라볼까요?</h2><p class="muted" style="margin-top:8px">아래 <b>후보 보기</b>에서 최대 3개만 담으세요. 고르기 어려우면 맨 위 하나만.</p><div class="actions"><button class="btn dark big" onclick="quickStart()">추천 1개 바로 담기</button><button class="btn big" onclick="openCands()">후보 보기</button></div>`;return;
+  }
+  if(!open.length){
+    const n=all.length;
+    el.innerHTML=`<div class="alldone"><div class="big">🎉</div><h2>오늘 고른 ${n}개 다 끝냈어요</h2><p class="muted" style="margin-top:6px">여기서 멈춰도 충분해요. 더 하고 싶으면 하나만 더 담아요.</p><div class="actions" style="justify-content:center"><button class="btn big" onclick="quickStart()">하나 더 담기</button><button class="btn big" onclick="document.getElementById('wrapBox').open=true;document.getElementById('wrapBox').scrollIntoView({behavior:'smooth'})">오늘 마무리</button></div></div>`;return;
+  }
+  const p=open[0];const running=timer.pickId===p.id&&timer.endAt>Date.now();
+  const C=2*Math.PI*36;
+  el.innerHTML=`<div class="label">지금 하나만 <span class="right">${all.length-open.length}/${all.length} 완료</span></div>
+    <span class="src">${SRC_NAME[p.src]||''}${p.sub?' · '+esc(p.sub):''}</span>
+    <h2>${esc(p.label)}</h2>
+    <div class="step"><b>첫 2분 행동</b><input id="stepInput" value="${esc(p.step||'')}" placeholder="예) 파일 열기, 메일 제목만 쓰기"></div>
+    ${running?`<div class="timer"><svg class="ring" viewBox="0 0 84 84"><circle class="bg" cx="42" cy="42" r="36"/><circle class="fg" id="tRing" cx="42" cy="42" r="36" style="stroke-dasharray:${C};stroke-dashoffset:0"/></svg><div><div class="t" id="tLeft">--:--</div><div class="muted">${timer.min}분 집중 중 · 딴생각은 아래 '머릿속 비우기'에</div></div><div class="spacer"></div><button class="btn" onclick="stopTimer()">그만</button></div>`:''}
+    <div class="actions">
+      <button class="btn dark big" onclick="completePick('${p.id}')">✓ 끝냈다</button>
+      ${running?'':`<button class="btn big" onclick="startTimer('${p.id}',15)">▶ 15분</button><button class="btn big" onclick="startTimer('${p.id}',5)">5분만</button>`}
+      <button class="btn big ghost" onclick="toggleStuck()">막혔어요</button>
+    </div>
+    <div class="stuck ${stuckOpen?'on':''}">
+      <p>괜찮아요. 셋 중 하나만 골라요.</p>
+      <button class="btn" onclick="stuckOpen=false;document.getElementById('stepInput').focus()">더 작게 쪼개기</button>
+      <button class="btn" onclick="stuckOpen=false;startTimer('${p.id}',5)">딱 5분만 해보기</button>
+      <button class="btn" onclick="stuckOpen=false;laterPick('${p.id}')">다른 것 먼저</button>
+      <button class="btn" onclick="stuckOpen=false;toTomorrow(['${p.id}']).then(()=>toast('내일로 넘겼어요. 괜찮아요'))">내일로</button>
+    </div>`;
+  const si=document.getElementById('stepInput');let st=null;
+  si.addEventListener('input',()=>{clearTimeout(st);st=setTimeout(()=>setStep(p.id,si.value.trim()),700)});
+  si.addEventListener('keydown',e=>{if(e.key==='Enter')si.blur()});
+  if(running){updateTimerUI(timer.endAt-Date.now());if(!tick)runTick()}
+}
+function toggleStuck(){stuckOpen=!stuckOpen;renderNow()}
+function renderPicks(){
+  const list=picks();const open=openPicks();const cur=open[0]?.id;
+  document.getElementById('pickCount').textContent=list.length?`${list.filter(p=>p.done).length}/${list.length}`:'';
+  document.getElementById('pickList').innerHTML=list.length?list.map(p=>`<div class="pick ${p.done?'done':''} ${p.id===cur?'cur':''}">
+      <button class="chk" onclick="${p.done?`undoPick('${p.id}')`:`completePick('${p.id}')`}" title="완료">${p.done?'✓':''}</button>
+      <div class="txt">${esc(p.label)}<small>${SRC_NAME[p.src]||''}${p.sub?' · '+esc(p.sub):''}${p.focusMin?` · 집중 ${p.focusMin}분`:''}</small></div>
+      ${p.done?'':`<button class="mini" onclick="movePick('${p.id}',-1)" title="위로">↑</button><button class="mini" onclick="movePick('${p.id}',1)" title="아래로">↓</button><button class="mini" onclick="toTomorrow(['${p.id}'])" title="내일로">내일</button>`}
+      <button class="mini" onclick="removePick('${p.id}')" title="빼기">✕</button>
+    </div>`).join(''):'<div class="empty">아직 고른 일이 없어요.</div>';
+}
+let CANDS=[];
+function renderCands(){
+  CANDS=candidates();document.getElementById('candCount').textContent=`(${CANDS.length})`;
+  const groups=[['지금 급한 것',c=>c.rank<=1],['진행 중 / 빠른 할일',c=>c.rank>1&&c.rank<5],['스티키',c=>c.rank>=5]];
+  const html=groups.map(([t,f])=>{const g=CANDS.filter(f);if(!g.length)return'';return `<div class="cgroup">${t}</div>`+g.slice(0,8).map(c=>{
+    const n=daysUntil(c.due);const dd=n!==null?`<span class="dd ${n<=3?'hot':''}">${ddText(n)}</span>`:'';
+    return `<div class="cand"><div class="txt">${esc(c.label)}${dd}<small>${SRC_NAME[c.src]}${c.sub?' · '+esc(c.sub):''}</small></div><button class="btn" onclick="addCand('${esc(c.key)}')">담기</button></div>`}).join('')}).join('');
+  document.getElementById('candList').innerHTML=html||'<div class="empty">후보가 없어요. 아래에 직접 적어도 돼요.</div>';
+}
+function addCand(key){const c=CANDS.find(x=>x.key===key);if(c)addPick(c)}
+function quickStart(){const c=candidates()[0];if(c){addPick(c)}else{openCands()}}
+function openCands(){const b=document.getElementById('candBox');b.open=true;b.scrollIntoView({behavior:'smooth',block:'center'})}
+function renderInbox(){
+  const inbox=S.today.inbox||[];
+  document.getElementById('inboxList').innerHTML=inbox.map(i=>`<div class="ibx"><div class="txt">${esc(i.text)}</div>
+    <button class="btn ghost" onclick="inboxToday('${i.id}')">오늘 담기</button>
+    <button class="btn ghost" onclick="inboxToBoard('${i.id}')">보드로</button>
+    <button class="btn ghost" onclick="inboxDel('${i.id}')">✕</button></div>`).join('');
+}
+function inboxAdd(text){write('today',{inbox:[{id:uid('i'),text,at:new Date().toISOString()},...(S.today.inbox||[])]})}
+function inboxDel(id){write('today',{inbox:(S.today.inbox||[]).filter(i=>i.id!==id)})}
+function inboxToday(id){const i=(S.today.inbox||[]).find(x=>x.id===id);if(i&&addPick({src:'inbox',label:i.text,sub:'머릿속 비우기'}))inboxDel(id)}
+async function inboxToBoard(id){
+  const i=(S.today.inbox||[]).find(x=>x.id===id);if(!i)return;
+  await write('main',{quickTasks:[{id:'qt_'+Date.now(),text:i.text,done:false,createdAt:new Date().toISOString()},...(S.main.quickTasks||[])]});
+  inboxDel(id);toast('보드의 빠른 할일로 보냈어요');
+}
+function renderWins(){
+  const done=picks().filter(p=>p.done);
+  const mins=picks().reduce((a,p)=>a+(p.focusMin||0),0);
+  document.getElementById('winList').innerHTML=done.length?done.map(p=>`<div>✓ ${esc(p.label)} <span class="muted">${p.doneAt?new Date(p.doneAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):''}</span></div>`).join('')+(mins?`<div class="muted" style="margin-top:4px">오늘 집중한 시간 ${mins}분</div>`:''):'<div class="empty">아직 없어요. 하나만 끝내도 충분해요.</div>';
+  document.getElementById('carryBtn').style.display=openPicks().length?'':'none';
+}
+function celebrate(){
+  const e=['🎉','✨','💪','⭐','🙌'];
+  for(let i=0;i<14;i++){const s=document.createElement('div');s.className='burst';s.textContent=e[i%e.length];
+    s.style.left=(innerWidth/2)+'px';s.style.top=(innerHeight/2)+'px';
+    s.style.setProperty('--dx',(Math.random()*400-200)+'px');s.style.setProperty('--dy',(Math.random()*-300-60)+'px');s.style.setProperty('--r',(Math.random()*360)+'deg');
+    document.body.appendChild(s);setTimeout(()=>s.remove(),1200)}
+}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ───────────────────────── 탭 / 시작 ───────────────────────── */
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
+  const f=document.querySelector('#v-'+b.dataset.v+' iframe');if(f&&!f.src)f.src=f.dataset.src;
+  if(b.dataset.v==='today')render();
+}));
+document.getElementById('freeInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim()){if(addPick({src:'free',label:e.target.value.trim()}))e.target.value=''}});
+document.getElementById('dumpInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim()){inboxAdd(e.target.value.trim());e.target.value='';toast('적어뒀어요. 하던 일로 돌아가요')}});
+document.getElementById('carryBtn').addEventListener('click',async()=>{await toTomorrow(openPicks().map(p=>p.id));toast('내일 목록으로 옮겼어요')});
+bindOneThing(document.getElementById('otInput'),'text');
+bindOneThing(document.getElementById('tmInput'),'tomorrow');
+setInterval(()=>{const n=new Date();document.getElementById('clock').textContent=n.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})+' '+n.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});renderDay()},1000*20);
+document.getElementById('clock').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+
+function showApp(on){
+  document.getElementById('app').style.display=on?'block':'none';
+  document.getElementById('loginView').style.display=on?'none':'block';
+  document.getElementById('logoutBtn').style.display=on&&!DEMO?'':'none';
+}
+if(DEMO){
+  const t=today();
+  S.main={flows:[{id:'f1',title:'지원사업 흐름',nodes:[{id:'a',label:'지원 가능 여부 확인',status:'done'},{id:'b',label:'테이블 웨어 공모전',status:'ready',due:'2026-06-15'},{id:'c',label:'마감일 등록',status:'blocked'}]},{id:'f2',title:'B2B 고객 문의 흐름',nodes:[{id:'d',label:'문의 수신',status:'ready'},{id:'e',label:'고객 유형 확인',status:'blocked'}]}],
+    items:[{id:'c1',label:'피벗팅 전략- BUNNAR STUDIO',items:[{n:'bunnar studio sprint',s:'지금당장'},{n:'codex 웹사이트 만들기',s:'지금당장'}]},{id:'c2',label:'SNS / 마케팅',items:[{n:'링크드인 게시물 올리기',s:'수행중'}]}],
+    quickTasks:[{id:'q1',text:'관리비 납부',done:false}]};
+  S.onething={text:'GOOD DESIGN 사진 정리',date:t};
+  S.sticky={notes:[{id:'n1',text:'수출 개발'},{id:'n2',text:'한글 그래픽 개발\n스페셜 에디션'}]};
+  S.today={days:{[t]:{picks:[{id:'p1',key:'board:c1:bunnar studio sprint',src:'board',label:'bunnar studio sprint',sub:'피벗팅 전략- BUNNAR STUDIO · 지금당장',ref:{catId:'c1',name:'bunnar studio sprint'},step:'',done:true,doneAt:new Date().toISOString(),focusMin:25},{id:'p2',key:'node:f1:b',src:'node',label:'테이블 웨어 공모전',sub:'지원사업 흐름 · 2단계',ref:{flowId:'f1',nodeId:'b'},step:'공모 요강 PDF 열기',done:false,focusMin:0}]}},inbox:[{id:'i1',text:'GBH 계약서 다시 보기'}]};
+  showApp(true);render();
+}else if(auth){
+  auth.onAuthStateChanged(u=>{showApp(!!u);if(u){listen();render()}else{unsubs.forEach(x=>x());unsubs=[]}});
+  document.getElementById('loginBtn').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(p).catch(e=>{if(String(e.code).includes('popup'))auth.signInWithRedirect(p);else alert('로그인 실패')})};
+  document.getElementById('logoutBtn').onclick=()=>auth.signOut();
+}
+if(timer.endAt)runTick();
+</script>
+</body>
+</html>
