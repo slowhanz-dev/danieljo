@@ -75,6 +75,7 @@ body::before{
 
 /* 캔버스 */
 .canvas{
+  transform-origin:0 0;
   position:relative;
   width:100%;
   min-height:calc(100vh - 54px);
@@ -263,6 +264,7 @@ body::before{
   <span class="toolbar-status" id="status"></span>
   <div class="toolbar-spacer"></div>
   <span class="toolbar-time" id="currentTime"></span>
+  <button class="toolbar-btn" id="fitBtn" onclick="toggleFit()" title="창 크기에 맞춰 보드 전체를 축소해서 보기 (메모 위치는 그대로)">🔍 화면 맞춤</button>
   <button class="toolbar-btn" id="loginBtn" onclick="login()">로그인</button>
   <button class="toolbar-btn" id="logoutBtn" onclick="logout()" style="display:none">로그아웃</button>
   <button class="toolbar-btn primary" id="addBtn" onclick="addNote()" style="display:none">+ 새 메모</button>
@@ -403,9 +405,9 @@ function markDirty(){dirty = true}
 // ── CRUD ──
 function addNote(){
   const cw = window.innerWidth, ch = window.innerHeight;
-  // 중앙 근처에 약간 랜덤 위치
-  const x = Math.round(cw/2 - 100 + (Math.random()-0.5)*200);
-  const y = Math.round(ch/2 - 100 + (Math.random()-0.5)*200);
+  // 지금 보이는 화면의 중앙 근처 (축소 보기 반영)
+  const x = Math.round((window.scrollX + cw/2)/SCALE - 100 + (Math.random()-0.5)*200);
+  const y = Math.max(54, Math.round((window.scrollY + ch/2)/SCALE - 100 + (Math.random()-0.5)*200));
   // 처음 12개 색에서 랜덤 (white/black/intense 제외)
   const pastels = ['cream','lime','amber','green','orange','sage','teal','pink','sky','rose','blue','purple'];
   const color = pastels[Math.floor(Math.random()*pastels.length)];
@@ -554,6 +556,37 @@ function escape(s){
   return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── 화면 맞춤: 메모 위치(x,y)는 그대로 두고, 창이 좁으면 보드 전체를 축소해서 보여줌 ──
+let SCALE = 1;
+let FIT = localStorage.getItem('bunnar_sticky_fit') !== 'off'; // 기본: 켜짐
+let lastBounds = {maxX:0, maxY:0};
+function applyFit(maxX, maxY){
+  lastBounds = {maxX, maxY};
+  const canvas = document.getElementById('canvas');
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const contentW = maxX + 40;
+  SCALE = FIT && contentW > vw ? Math.max(0.3, vw / contentW) : 1;
+  const w = Math.max(vw / SCALE, SCALE < 1 ? contentW : maxX + 300);
+  const h = Math.max((vh - 54) / SCALE, maxY + 300);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.style.transform = SCALE < 1 ? `scale(${SCALE})` : '';
+  canvas.style.marginBottom = SCALE < 1 ? (-(1 - SCALE) * h) + 'px' : '';
+  document.body.style.overflowX = SCALE < 1 ? 'hidden' : '';
+  const btn = document.getElementById('fitBtn');
+  if(btn){
+    btn.textContent = FIT ? (SCALE < 1 ? `🔍 맞춤 ${Math.round(SCALE*100)}%` : '🔍 화면 맞춤') : '🔍 원래 크기';
+    btn.classList.toggle('primary', FIT && SCALE < 1);
+  }
+}
+function toggleFit(){
+  FIT = !FIT;
+  localStorage.setItem('bunnar_sticky_fit', FIT ? 'on' : 'off');
+  applyFit(lastBounds.maxX, lastBounds.maxY);
+}
+let fitTimer = null;
+window.addEventListener('resize', ()=>{ clearTimeout(fitTimer); fitTimer = setTimeout(()=>applyFit(lastBounds.maxX, lastBounds.maxY), 80); });
+
 function render(){
   const canvas = document.getElementById('canvas');
   const hint = document.getElementById('emptyHint');
@@ -602,8 +635,7 @@ function render(){
     if(rx>maxX) maxX=rx;
     if(ry>maxY) maxY=ry;
   });
-  canvas.style.width = Math.max(window.innerWidth, maxX+300) + 'px';
-  canvas.style.height = Math.max(window.innerHeight-54, maxY+300) + 'px';
+  applyFit(maxX, maxY);
   attachDragHandlers();
 }
 
@@ -670,18 +702,18 @@ function onDrag(e){
   if(!dragState) return;
   e.preventDefault();
   const pt = getPoint(e);
-  const dx = pt.x - dragState.startX;
-  const dy = pt.y - dragState.startY;
+  const dx = (pt.x - dragState.startX) / SCALE;
+  const dy = (pt.y - dragState.startY) / SCALE;
   if(dragState.type === 'drag'){
-    const nx = dragState.origX + dx;
-    const ny = Math.max(54, dragState.origY + dy); // 헤더 아래로
+    const nx = Math.round(dragState.origX + dx);
+    const ny = Math.round(Math.max(54, dragState.origY + dy)); // 헤더 아래로
     dragState.noteEl.style.left = nx + 'px';
     dragState.noteEl.style.top = ny + 'px';
     dragState.note.x = nx;
     dragState.note.y = ny;
   }else if(dragState.type === 'resize'){
-    const nw = Math.max(120, dragState.origW + dx);
-    const nh = Math.max(120, dragState.origH + dy);
+    const nw = Math.round(Math.max(120, dragState.origW + dx));
+    const nh = Math.round(Math.max(120, dragState.origH + dy));
     dragState.noteEl.style.width = nw + 'px';
     dragState.noteEl.style.height = nh + 'px';
     dragState.note.w = nw;
