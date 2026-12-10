@@ -115,6 +115,25 @@ details[open] summary::before{content:'▾'}
 .wins div{font-size:14px}
 .tomorrow input{width:100%;border:1px solid var(--border2);border-radius:12px;padding:10px 12px;background:var(--bg);outline:none;font-weight:600}
 
+
+/* 노드 (단순) */
+.flow{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px}
+.flow.finished{opacity:.6}
+.fhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fhead h3{font-size:17px;font-weight:800;flex:1;min-width:0;outline:none}
+.fprog{font-size:12px;color:var(--text3);white-space:nowrap}
+.fbar{height:4px;background:var(--surface2);border-radius:99px;margin:-4px 0 14px;overflow:hidden}
+.fbar div{height:100%;background:var(--green)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stp{position:relative;border:1px solid var(--border);background:var(--surface2);color:var(--text3);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.stp.done{background:transparent;color:var(--text3);text-decoration:line-through}
+.stp.cur{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700;font-size:15px;padding:9px 16px}
+.stp .x{display:none;border:0;background:transparent;color:inherit;opacity:.6;font-size:12px;padding:0 0 0 2px}
+.stp:hover .x{display:inline}
+.arrow{color:var(--border2);font-size:12px}
+.addstep{border:1px dashed var(--border2);background:transparent;border-radius:99px;padding:5px 10px;font-size:13px;color:var(--text3);outline:none;width:120px}
+.addstep:focus{width:200px;border-color:var(--text);color:var(--text)}
+.factions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:100}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .burst{position:fixed;pointer-events:none;font-size:26px;z-index:99;animation:fly 1.1s ease-out forwards}
@@ -197,7 +216,20 @@ details[open] summary::before{content:'▾'}
       </div>
     </div>
   </section>
-  <section class="view" id="v-nodes"><iframe class="frame" data-src="bunnar-dashboard-node-test.html" title="노드"></iframe></section>
+  <section class="view" id="v-nodes">
+    <div class="wrap">
+      <div class="card">
+        <div class="label">새 흐름 <span class="right">단계를 누르면 완료 · 다음 단계가 자동으로 열려요</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="flowTitle" placeholder="흐름 이름 (예: 카페 OO 샘플 발송)" style="flex:1;min-width:200px;border:1px solid var(--border2);border-radius:10px;padding:9px 12px;background:var(--bg);outline:none">
+          <button class="btn" onclick="newFlow('b2b')">B2B 문의</button>
+          <button class="btn" onclick="newFlow('support')">지원사업</button>
+          <button class="btn dark" onclick="newFlow('blank')">빈 흐름</button>
+        </div>
+      </div>
+      <div id="flowList"></div>
+    </div>
+  </section>
   <section class="view" id="v-board"><iframe class="frame" data-src="bunnar-dashboard.html" title="보드"></iframe></section>
   <section class="view" id="v-sticky"><iframe class="frame" data-src="sticky.html" title="스티키"></iframe></section>
 </main>
@@ -391,7 +423,7 @@ function bindOneThing(el,field){
 let stuckOpen=false;
 function render(){
   if(document.getElementById('app').style.display==='none')return;
-  renderDay();renderOneThing();renderNow();renderPicks();renderCands();renderInbox();renderWins();
+  renderDay();renderOneThing();renderNow();renderPicks();renderCands();renderInbox();renderWins();renderFlows();
 }
 function renderDay(){
   const now=new Date();const start=new Date(now);start.setHours(9,0,0,0);const end=new Date(now);end.setHours(22,0,0,0);
@@ -492,12 +524,73 @@ function celebrate(){
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
 
+
+/* ───────────────────────── 노드 (단순 버전) ─────────────────────────
+   기존 flows 데이터를 그대로 씁니다. 날짜·연락·메모는 화면에서 뺐고, 저장된 값은 지우지 않습니다. */
+const TEMPLATES={
+  b2b:['문의 수신','제품·수량 확인','견적서 보내기','샘플 발송','도착 확인','팔로업','주문 논의'],
+  support:['공고 확인','지원 가능 여부','서류 목록 정리','사업계획서 쓰기','증빙 준비','제출','결과 확인'],
+  blank:['첫 단계']
+};
+function flows(){return S.main.flows||[]}
+function saveFlows(f){return write('main',{flows:f})}
+function curIdx(f){return (f.nodes||[]).findIndex(n=>n.status!=='done')}
+function newFlow(t){
+  const el=document.getElementById('flowTitle');
+  const title=el.value.trim()||({b2b:'B2B 문의',support:'지원사업',blank:'새 흐름'})[t];
+  const nodes=TEMPLATES[t].map((label,i)=>({id:uid('node'),label,status:i?'blocked':'ready'}));
+  saveFlows([{id:uid('flow'),title,template:t,createdAt:new Date().toISOString(),nodes},...flows()]);
+  el.value='';toast('흐름을 만들었어요. 단계 이름은 더블클릭으로 바꿔요');
+}
+function editFlow(fid,fn){saveFlows(flows().map(f=>f.id===fid?fn({...f,nodes:[...(f.nodes||[])]}):f))}
+function tapStep(fid,i){
+  const f=flows().find(x=>x.id===fid);const c=curIdx(f);
+  if(i===c){ // 지금 단계 완료
+    editFlow(fid,f=>{f.nodes[i]={...f.nodes[i],status:'done'};if(f.nodes[i+1])f.nodes[i+1]={...f.nodes[i+1],status:'ready'};return f});
+    // 오늘 목록에 담겨 있었다면 같이 완료
+    const p=openPicks().find(p=>p.src==='node'&&p.ref?.flowId===fid&&p.ref?.nodeId===f.nodes[i].id);
+    if(p)savePicks(picks().map(x=>x.id===p.id?{...x,done:true,doneAt:new Date().toISOString()}:x));
+    celebrate();toast(f.nodes[i+1]?`다음: ${f.nodes[i+1].label}`:'흐름 끝! 🎉');
+  }else if(i<c||c<0){ // 완료된 단계를 누르면 거기로 되돌리기
+    if(!confirm(`'${f.nodes[i].label}' 단계로 되돌릴까요?`))return;
+    editFlow(fid,f=>{f.nodes=f.nodes.map((n,j)=>j<i?n:{...n,status:j===i?'ready':'blocked'});return f});
+  }else toast('앞 단계부터 하나씩!');
+}
+function renameStep(fid,i,el){const v=el.textContent.trim();if(v)editFlow(fid,f=>{f.nodes[i]={...f.nodes[i],label:v};return f})}
+function delStep(fid,i,e){e.stopPropagation();editFlow(fid,f=>{f.nodes.splice(i,1);return f})}
+function addStep(fid,el){const v=el.value.trim();if(!v)return;editFlow(fid,f=>{f.nodes.push({id:uid('node'),label:v,status:'blocked'});return f});el.value=''}
+function renameFlow(fid,el){const v=el.textContent.trim();if(v)editFlow(fid,f=>({...f,title:v}))}
+function delFlow(fid){const f=flows().find(x=>x.id===fid);if(confirm(`'${f.title}' 흐름을 지울까요?`))saveFlows(flows().filter(x=>x.id!==fid))}
+function pickStep(fid){
+  const f=flows().find(x=>x.id===fid);const i=curIdx(f);if(i<0)return;const n=f.nodes[i];
+  const key=`node:${f.id}:${n.id}`;if(picks().some(p=>p.key===key)){toast('이미 오늘 목록에 있어요');return}
+  if(addPick({key,src:'node',label:n.label,sub:`${f.title} · ${i+1}단계`,ref:{flowId:f.id,nodeId:n.id}}))toast('오늘 할 일에 담았어요');
+}
+function renderFlows(){
+  const el=document.getElementById('flowList');const ae=document.activeElement;if(!el||(el.contains(ae)&&(ae.isContentEditable||ae.value)))return; // 입력 중엔 다시 그리지 않음
+  const refocus=ae?.classList?.contains('addstep')?ae.dataset.f:null;
+  const list=[...flows()].sort((a,b)=>(curIdx(a)<0)-(curIdx(b)<0)); // 끝난 흐름은 아래로
+  if(!list.length){el.innerHTML='<div class="empty" style="padding:20px">아직 흐름이 없어요. 위에서 하나 만들어요.</div>';return}
+  el.innerHTML=list.map(f=>{
+    const nodes=f.nodes||[];const c=curIdx(f);const done=nodes.filter(n=>n.status==='done').length;
+    const steps=nodes.map((n,i)=>{
+      const cls=n.status==='done'?'done':i===c?'cur':'';
+      return `${i?'<span class="arrow">›</span>':''}<span class="stp ${cls}" onclick="tapStep('${f.id}',${i})" ondblclick="event.stopPropagation();this.firstChild.contentEditable=true;this.firstChild.focus()"><span onblur="this.contentEditable=false;renameStep('${f.id}',${i},this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" onclick="if(this.isContentEditable)event.stopPropagation()">${esc(n.label)}</span>${i===c?'':`<button class="x" onclick="delStep('${f.id}',${i},event)" title="단계 삭제">✕</button>`}</span>`}).join('');
+    return `<div class="flow ${c<0?'finished':''}">
+      <div class="fhead"><h3 ondblclick="this.contentEditable=true;this.focus()" onblur="this.contentEditable=false;renameFlow('${f.id}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${esc(f.title)}</h3><span class="fprog">${c<0?'완료 ✓':`${done}/${nodes.length}`}</span></div>
+      <div class="fbar"><div style="width:${nodes.length?done/nodes.length*100:0}%"></div></div>
+      <div class="steps">${steps}<span class="arrow">›</span><input class="addstep" data-f="${f.id}" placeholder="+ 단계" onkeydown="if(event.key==='Enter')addStep('${f.id}',this)"></div>
+      <div class="factions">${c<0?'':`<button class="btn" onclick="pickStep('${f.id}')">지금 단계 오늘 담기</button>`}<span class="spacer"></span><button class="btn ghost" onclick="delFlow('${f.id}')">흐름 삭제</button></div>
+    </div>`}).join('');
+  if(refocus)el.querySelector(`.addstep[data-f="${refocus}"]`)?.focus(); // 연달아 단계 추가
+}
+
 /* ───────────────────────── 탭 / 시작 ───────────────────────── */
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
   const f=document.querySelector('#v-'+b.dataset.v+' iframe');if(f&&!f.src)f.src=f.dataset.src;
-  if(b.dataset.v==='today')render();
+  if(b.dataset.v==='today'||b.dataset.v==='nodes')render();
 }));
 document.getElementById('freeInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim()){if(addPick({src:'free',label:e.target.value.trim()}))e.target.value=''}});
 document.getElementById('dumpInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim()){inboxAdd(e.target.value.trim());e.target.value='';toast('적어뒀어요. 하던 일로 돌아가요')}});
